@@ -39,8 +39,16 @@ public class Venda {
         return evento;
     }
 
-    public BigDecimal calcularValorTotal(){
-        return null;
+    public BigDecimal calcularValorTotal(ModalidadeEvento modalidadeEvento) {
+
+        BigDecimal total = BigDecimal.ZERO;
+
+        for (Ingresso ingresso : ingressos) {
+            total = total.add(
+                ingresso.calculaPreco(evento, modalidadeEvento)
+            );
+        }
+        return total;
     }
 
     public void adicionarIngresso(Ingresso ingresso){
