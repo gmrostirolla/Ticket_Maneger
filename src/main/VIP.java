@@ -14,7 +14,7 @@ public class VIP extends Ingresso {
     }
 
     @Override
-    public BigDecimal calculaPreco(Evento evento, ModalidadeEvento modalidadeEvento) {
+    public BigDecimal calcularPreco(Evento evento, ModalidadeEvento modalidadeEvento) {
         return evento.getPrecoBase().multiply(new BigDecimal("1.50"));
     }
 }

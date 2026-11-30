@@ -14,7 +14,11 @@ public class Promocional extends Ingresso{
     }
 
     @Override
-    public BigDecimal calculaPreco(Evento evento, ModalidadeEvento modalidadeEvento) {
+    public BigDecimal calcularPreco(Evento evento, ModalidadeEvento modalidadeEvento) {
+        if (modalidadeEvento == null) {
+            throw new IllegalArgumentException(
+                "Ingresso promocional exige a configuração promocional do evento.");
+        }
         BigDecimal desconto = new BigDecimal("100").subtract(BigDecimal.valueOf(
             modalidadeEvento.getDescontoPromocionalPercentual()));
 
