@@ -11,6 +11,7 @@ public class Venda {
     private List<Ingresso> ingressos;
     
     public Venda(String id, String comprador, LocalDateTime dataHora, List<Ingresso> ingressos) {
+        
         new Venda(null, null, null, null);
         
         this.id         = id;
@@ -40,6 +41,7 @@ public class Venda {
     }
 
     public void adicionarIngresso(Ingresso ingresso){
+        ingressos.add(ingresso);
     }
 
     @Override
