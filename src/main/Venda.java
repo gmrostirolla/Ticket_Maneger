@@ -6,18 +6,17 @@ import java.util.List;
 
 public class Venda {
     private String id;
+    private Evento evento;
     private String comprador;
     private LocalDateTime dataHora;
     private List<Ingresso> ingressos;
     
-    public Venda(String id, String comprador, LocalDateTime dataHora, List<Ingresso> ingressos) {
-        
-        new Venda(null, null, null, null);
-        
+    public Venda(String id, String comprador, LocalDateTime dataHora, List<Ingresso> ingressos, Evento evento) {        
         this.id         = id;
         this.comprador  = comprador;
         this.dataHora   = dataHora;
         this.ingressos  = ingressos;
+        this.evento     = evento;
     }
     
     public String getId() {
@@ -36,6 +35,10 @@ public class Venda {
         return ingressos;
     }
 
+    public Evento getEvento() {
+        return evento;
+    }
+
     public BigDecimal calcularValorTotal(){
         return null;
     }
@@ -48,8 +51,4 @@ public class Venda {
     public String toString() {
         return "Venda [id=" + id + ", comprador=" + comprador + ", dataHora=" + dataHora + "]";
     }
-
-    
-
-    
 }
