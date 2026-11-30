@@ -27,4 +27,8 @@ public abstract class Ingresso {
     public String getParticipanteCpf() {
         return participanteCpf;
     }
+
+    public String getJustificativa() {
+    return justificativa;
+}
 }
