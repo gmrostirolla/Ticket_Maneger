@@ -1,0 +1,1 @@
+O carregamento dos dados iniciais adota uma estratégia Fail Fast. Como os arquivos CSV possuem dependências entre si, uma falha durante a interpretação pode comprometer a integridade dos relacionamentos entre os objetos. Por esse motivo, o processo é interrompido imediatamente diante de erros de leitura ou conversão, evitando a continuidade com dados inconsistentes.
