@@ -8,7 +8,9 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -29,6 +31,7 @@ public class GerenciadorEventos {
         carregarModalidades();
         carregarVendas();
         carregarIngressos();
+        validarDadosCarregados();
 
         } catch (IOException e) {
             throw new RuntimeException("Erro ao carregar arquivos .CSV !", e);
@@ -40,7 +43,8 @@ public class GerenciadorEventos {
 
             this.eventos = linhas
                 .skip(1)
-                .map(linha -> linha.split(";", -1))
+                .filter(linha -> !linha.isBlank())
+                .map(linha -> separarColunas(linha, 8, "eventos.csv"))
                 .map(dados -> new Evento(
                     dados[0],
                     dados[1],
@@ -53,6 +57,14 @@ public class GerenciadorEventos {
                 ))
                 .collect(Collectors.toCollection(ArrayList::new));
         }
+
+        Set<String> ids = new HashSet<>();
+        for (Evento evento : this.eventos) {
+            if (!ids.add(evento.getId())) {
+                throw new IllegalArgumentException(
+                    "Evento com identificador duplicado: " + evento.getId());
+            }
+        }
     }
 
     private void carregarModalidades() throws IOException {
@@ -60,13 +72,39 @@ public class GerenciadorEventos {
 
             this.modalidades = linhas
                 .skip(1)
-                .map(linha -> linha.split(";", -1))
+                .filter(linha -> !linha.isBlank())
+                .map(linha -> separarColunas(linha, 3, "modalidades_evento.csv"))
                 .map(dados -> new ModalidadeEvento(
                     dados[0],
                     Integer.parseInt(dados[1]),
                     Integer.parseInt(dados[2])
                 ))
                 .collect(Collectors.toCollection(ArrayList::new));
+        }
+
+        Set<String> eventosConfigurados = new HashSet<>();
+        for (ModalidadeEvento modalidade : this.modalidades) {
+            boolean eventoExiste = false;
+            for (Evento evento : this.eventos) {
+                if (evento.getId().equals(modalidade.getEventoId())) {
+                    eventoExiste = true;
+                    break;
+                }
+            }
+            if (!eventoExiste) {
+                throw new IllegalArgumentException(
+                    "Modalidade referencia evento inexistente: " + modalidade.getEventoId());
+            }
+            if (!eventosConfigurados.add(modalidade.getEventoId())) {
+                throw new IllegalArgumentException(
+                    "Modalidade duplicada para o evento: " + modalidade.getEventoId());
+            }
+        }
+        for (Evento evento : this.eventos) {
+            if (!eventosConfigurados.contains(evento.getId())) {
+                throw new IllegalArgumentException(
+                    "Evento sem configuração promocional: " + evento.getId());
+            }
         }
     }
 
@@ -75,12 +113,13 @@ public class GerenciadorEventos {
 
         this.vendas = linhas
             .skip(1)
-            .map(linha -> linha.split(";", -1))
+            .filter(linha -> !linha.isBlank())
+            .map(linha -> separarColunas(linha, 4, "vendas.csv"))
             .map(dados -> {
                 Evento eventoEncontrado = null;
 
                 for (Evento evento : this.eventos) {
-                    if (evento.getID().equals(dados[1])) {
+                    if (evento.getId().equals(dados[1])) {
                         eventoEncontrado = evento;
                         break;
                     }
@@ -108,7 +147,8 @@ public class GerenciadorEventos {
         try(Stream<String> linhas = Files.lines(Path.of("dados/ingressos.csv"))) {
 
             linhas.skip(1)
-                  .map(linha -> linha.split(";", -1))
+                  .filter(linha -> !linha.isBlank())
+                  .map(linha -> separarColunas(linha, 6, "ingressos.csv"))
                   .forEach(dados -> {
                         Ingresso ingresso;
                         switch (dados[2]) {
@@ -129,7 +169,7 @@ public class GerenciadorEventos {
                                 break;
                             
                             default:
-                                    throw new IllegalArgumentException("Modalidade invalida!");
+                                    throw new IllegalArgumentException("Modalidade invalida: " + dados[2]);
                         }
 
                         boolean vendaEncontrada = false;
@@ -142,13 +182,42 @@ public class GerenciadorEventos {
                             }
                         }
                         if (!vendaEncontrada) {
-                            throw new IllegalArgumentException("Venda nao localizada!");
+                            throw new IllegalArgumentException("Venda nao localizada: " + dados[1]);
                         }
                     });
         }
     }
 
+    private void validarDadosCarregados() {
+        List<Venda> vendasCarregadas = this.vendas;
+        this.vendas = new ArrayList<>();
+
+        for (Venda venda : vendasCarregadas) {
+            if (venda.getDataHora().isAfter(venda.getEvento().getDataHoraInicio())) {
+                throw new IllegalArgumentException(
+                    "Venda " + venda.getId() + " registrada após o início do evento.");
+            }
+            validarVenda(venda, false);
+            this.vendas.add(venda);
+        }
+    }
+
+    private static String[] separarColunas(String linha, int quantidadeEsperada, String arquivo) {
+        String[] dados = linha.split(";", -1);
+        if (dados.length != quantidadeEsperada) {
+            throw new IllegalArgumentException(
+                "Linha inválida em " + arquivo + " (esperadas " + quantidadeEsperada
+                + " colunas): " + linha);
+        }
+        return dados;
+    }
+
     public void registrarVenda(Venda venda) {
+        validarVenda(venda, true);
+        this.vendas.add(venda);
+    }
+
+    private void validarVenda(Venda venda, boolean bloquearEventoPassado) {
 
         if (venda == null) {
             throw new IllegalArgumentException("Venda inválida.");
@@ -160,7 +229,7 @@ public class GerenciadorEventos {
             throw new IllegalArgumentException("Evento não localizado.");
         }
 
-        if (evento.isPassado()) {
+        if (bloquearEventoPassado && evento.isPassado()) {
             throw new IllegalArgumentException(
                 "Não foi possível registrar a venda: o evento já expirou."
             );
@@ -172,7 +241,41 @@ public class GerenciadorEventos {
             );
         }
 
-        int disponibilidade = consultarDisponibilidade(evento.getID());
+        for (Venda vendaExistente : this.vendas) {
+            if (vendaExistente.getId().equals(venda.getId())) {
+                throw new IllegalArgumentException(
+                    "Já existe uma venda com o identificador " + venda.getId() + "."
+                );
+            }
+        }
+
+        Set<String> cpfsDaVenda = new HashSet<>();
+        Set<String> idsDaVenda = new HashSet<>();
+
+        for (Ingresso ingresso : venda.getIngressos()) {
+            if (!cpfsDaVenda.add(ingresso.getParticipanteCpf())) {
+                throw new IllegalArgumentException(
+                    "CPF repetido na mesma venda: " + ingresso.getParticipanteCpf()
+                );
+            }
+            if (!idsDaVenda.add(ingresso.getId())) {
+                throw new IllegalArgumentException(
+                    "Ingresso repetido na mesma venda: " + ingresso.getId()
+                );
+            }
+        }
+
+        for (Venda vendaExistente : this.vendas) {
+            for (Ingresso ingresso : vendaExistente.getIngressos()) {
+                if (idsDaVenda.contains(ingresso.getId())) {
+                    throw new IllegalArgumentException(
+                        "Já existe um ingresso com o identificador " + ingresso.getId() + "."
+                    );
+                }
+            }
+        }
+
+        int disponibilidade = consultarDisponibilidade(evento.getId());
 
         if (venda.getIngressos().size() > disponibilidade) {
             throw new IllegalArgumentException(
@@ -183,7 +286,7 @@ public class GerenciadorEventos {
         ModalidadeEvento modalidadeEncontrada = null;
 
         for (ModalidadeEvento modalidade : this.modalidades) {
-            if (modalidade.getEventoId().equals(evento.getID())) {
+            if (modalidade.getEventoId().equals(evento.getId())) {
                 modalidadeEncontrada = modalidade;
                 break;
             }
@@ -198,7 +301,7 @@ public class GerenciadorEventos {
         int promocionaisExistentes = 0;
 
         for (Venda vendaExistente : this.vendas) {
-            if (vendaExistente.getEvento().getID().equals(evento.getID())) {
+            if (vendaExistente.getEvento().getId().equals(evento.getId())) {
                 for (Ingresso ingresso : vendaExistente.getIngressos()) {
                     if (ingresso instanceof Promocional) {
                         promocionaisExistentes++;
@@ -221,8 +324,6 @@ public class GerenciadorEventos {
                 "Limite de ingressos promocionais excedido."
             );
         }
-
-        this.vendas.add(venda);
     }
 
     public int consultarDisponibilidade(String eventoId) {
@@ -230,7 +331,7 @@ public class GerenciadorEventos {
         Evento eventoEncontrado = null;
 
         for (Evento evento : this.eventos) {
-            if (evento.getID().equals(eventoId)) {
+            if (evento.getId().equals(eventoId)) {
                 eventoEncontrado = evento;
                 break;
             }
@@ -245,7 +346,7 @@ public class GerenciadorEventos {
         int ingressosVendidos = 0;
 
         for (Venda venda : this.vendas) {
-            if (venda.getEvento().getID().equals(eventoId)) {
+            if (venda.getEvento().getId().equals(eventoId)) {
                 ingressosVendidos += venda.getIngressos().size();
             }
         }
@@ -271,7 +372,7 @@ public class GerenciadorEventos {
         ModalidadeEvento modalidadeEncontrada = null;
 
         for (Evento evento : this.eventos) {
-            if (evento.getID().equals(eventoId)) {
+            if (evento.getId().equals(eventoId)) {
                 eventoEncontrado = evento;
                 break;
             }
@@ -299,7 +400,7 @@ public class GerenciadorEventos {
         BigDecimal arrecadacaoTotal = BigDecimal.ZERO;
 
         for (Venda venda : this.vendas) {
-            if (venda.getEvento().getID().equals(eventoId)) {
+            if (venda.getEvento().getId().equals(eventoId)) {
                 arrecadacaoTotal = arrecadacaoTotal.add(
                     venda.calcularValorTotal(modalidadeEncontrada)
                 );
