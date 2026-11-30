@@ -10,14 +10,11 @@ public class VIP extends Ingresso {
 
     @Override
     public boolean permiteEntradaAntecipada() {
-        
-        return false;
+        return true;
     }
 
     @Override
     public BigDecimal calculaPreco(Evento evento, ModalidadeEvento modalidadeEvento) {
-        // 150% do preco-base:
-        
-        return null;
+        return evento.getPrecoBase().multiply(new BigDecimal("1.50"));
     }
 }

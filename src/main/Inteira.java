@@ -11,13 +11,11 @@ public class Inteira extends Ingresso{
 
     @Override
     public boolean permiteEntradaAntecipada() {
-        // TODO Auto-generated method stub
         return false;
     }
 
     @Override
     public BigDecimal calculaPreco(Evento evento, ModalidadeEvento modalidadeEvento) {
-        // TODO Auto-generated method stub
-        return null;
+        return evento.getPrecoBase();
     }
 }

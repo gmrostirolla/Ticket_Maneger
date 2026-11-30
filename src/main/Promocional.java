@@ -10,13 +10,14 @@ public class Promocional extends Ingresso{
 
     @Override
     public boolean permiteEntradaAntecipada() {
-        // TODO Auto-generated method stub
         return false;
     }
 
     @Override
     public BigDecimal calculaPreco(Evento evento, ModalidadeEvento modalidadeEvento) {
-        // TODO Auto-generated method stub
-        return null;
+        BigDecimal desconto = new BigDecimal("100").subtract(BigDecimal.valueOf(
+            modalidadeEvento.getDescontoPromocionalPercentual()));
+
+        return (evento.getPrecoBase().multiply(desconto).divide(new BigDecimal("100")));
     }
 }
